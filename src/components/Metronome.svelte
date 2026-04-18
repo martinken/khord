@@ -4,33 +4,40 @@
   export let tempo = null;
   export let isPlaying = false;
 
-  let activeBeat = -1;
+  const PUCK_W = 38;
+  let trackEl;
+  let puckLeft = 0;
   let rafId = null;
-  let startTime = 0;
+  let startTime = null;
 
-  $: if (isPlaying && tempo) {
-    start();
-  } else {
-    stop();
+  // Restart/stop animation whenever tempo or isPlaying changes
+  $: handleState(tempo, isPlaying);
+
+  function handleState(t, playing) {
+    if (t && playing) {
+      if (!startTime) startTime = performance.now();
+      if (!rafId) loop();
+    } else {
+      stopAnim();
+    }
   }
 
-  function start() {
-    startTime = performance.now();
-    activeBeat = 0;
-    if (rafId) cancelAnimationFrame(rafId);
-    tick();
-  }
-
-  function stop() {
+  function stopAnim() {
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-    activeBeat = -1;
+    startTime = null;
+    puckLeft = 0;
   }
 
-  function tick() {
+  function loop() {
+    const trackW = trackEl ? trackEl.clientWidth : 300;
+    const maxLeft = Math.max(0, trackW - PUCK_W);
     const elapsed = (performance.now() - startTime) / 1000;
-    const beatDuration = 60 / tempo;
-    activeBeat = Math.floor(elapsed / beatDuration) % 4;
-    rafId = requestAnimationFrame(tick);
+    // One full swing (left->right->left) takes 2 beats
+    const period = (60 / tempo) * 2;
+    const phase = (elapsed % period) / period;
+    // Cosine easing: puck decelerates at walls, fastest in the middle
+    puckLeft = (0.5 - 0.5 * Math.cos(phase * Math.PI * 2)) * maxLeft;
+    rafId = requestAnimationFrame(loop);
   }
 
   onDestroy(() => {
@@ -38,64 +45,64 @@
   });
 </script>
 
-<div class="metronome" class:disabled={!tempo}>
-  {#if tempo}
-    <div class="beats">
-      {#each [0, 1, 2, 3] as beat}
-        <div
-          class="dot"
-          class:active={activeBeat === beat}
-          class:downbeat={beat === 0 && activeBeat === 0}
-        ></div>
-      {/each}
-    </div>
-    <span class="tempo-label">{tempo}</span>
-  {:else}
-    <span class="no-tempo">No tempo</span>
-  {/if}
+<div class="metro-wrap" class:disabled={!tempo}>
+  <div class="track" bind:this={trackEl}>
+    {#if tempo}
+      <div class="wall wall-l"></div>
+      <div class="wall wall-r"></div>
+      <div class="beat-mark" style="left:25%"></div>
+      <div class="beat-mark" style="left:50%"></div>
+      <div class="beat-mark" style="left:75%"></div>
+      <div class="puck" style="left:{puckLeft}px"></div>
+    {:else}
+      <div class="no-tempo">No tempo</div>
+    {/if}
+  </div>
 </div>
 
 <style>
-  .metronome {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-xs) var(--spacing-sm);
-    min-height: 36px;
+  .metro-wrap {
+    padding: 5px 12px 6px;
   }
   .disabled {
-    opacity: 0.3;
+    opacity: 0.35;
   }
-  .beats {
-    display: flex;
-    gap: 14px;
-    align-items: center;
+  .track {
+    position: relative;
+    height: 20px;
+    background: var(--bg-primary);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    overflow: hidden;
   }
-  .dot {
-    width: 16px;
+  .wall {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 4px;
+    background: var(--text-directive);
+  }
+  .wall-l { left: 0; border-radius: 10px 0 0 10px; }
+  .wall-r { right: 0; border-radius: 0 10px 10px 0; }
+  .beat-mark {
+    position: absolute;
+    top: 25%; bottom: 25%;
+    width: 1px;
+    background: var(--border);
+    transform: translateX(-50%);
+  }
+  .puck {
+    position: absolute;
+    top: 2px;
+    width: 38px;
     height: 16px;
-    border-radius: 50%;
-    background: var(--text-secondary);
-    opacity: 0.25;
-    transition: all 0.06s ease;
-  }
-  .dot.active {
+    border-radius: 8px;
     background: var(--accent);
-    opacity: 1;
-    transform: scale(1.3);
-  }
-  .dot.downbeat {
-    background: var(--accent-hover);
-    transform: scale(1.5);
-  }
-  .tempo-label {
-    font-size: 12px;
-    color: var(--text-secondary);
-    min-width: 30px;
+    box-shadow: 0 0 8px rgba(233, 69, 96, 0.6);
   }
   .no-tempo {
-    font-size: 13px;
+    font-size: 11px;
     color: var(--text-secondary);
+    text-align: center;
+    line-height: 20px;
   }
 </style>

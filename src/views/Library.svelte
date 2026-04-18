@@ -1,20 +1,77 @@
 <script>
   import { onMount } from 'svelte';
-  import { getAllSongs, getAllSetlists, deleteSong, deleteSetlist, addSetlist } from '../lib/db.js';
+  import { getAllSongs, getAllSetlists, deleteSong, deleteSetlist, addSetlist, exportDatabase, importDatabase } from '../lib/db.js';
   import { navigation } from '../stores/navigation.js';
   import FileLoader from '../components/FileLoader.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import ImportSetlistModal from '../components/ImportSetlistModal.svelte';
+  import SettingsDialog from '../components/SettingsDialog.svelte';
 
   let songs = [];
   let setlists = [];
   let fileLoader;
   let confirmState = null;
+  let showImport = false;
+  let showSettings = false;
+  let dbImportInput;
+  let statusMsg = '';
+  let statusTimer;
+
+  function showStatus(msg) {
+    statusMsg = msg;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { statusMsg = ''; }, 3500);
+  }
+
+  async function handleExport() {
+    const data = await exportDatabase();
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const date = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `khord-backup-${date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleDbImport(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const { songsAdded, songsUpdated, setlistsAdded } = await importDatabase(data);
+      await loadData();
+      showStatus(`Imported: ${songsAdded} new song${songsAdded !== 1 ? 's' : ''}, ${songsUpdated} updated, ${setlistsAdded} setlist${setlistsAdded !== 1 ? 's' : ''}`);
+    } catch (err) {
+      showStatus(`Import failed: ${err.message}`);
+    }
+  }
 
   onMount(loadData);
 
   async function loadData() {
     songs = await getAllSongs();
     setlists = await getAllSetlists();
+  }
+
+  $: songMap = Object.fromEntries(songs.map(s => [s.id, s]));
+
+  function formatDuration(secs) {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function setlistTotalDuration(sl) {
+    const total = sl.sets.flatMap(set => set.songIds).reduce((sum, id) => {
+      const song = songMap[id];
+      return sum + (song && song.duration ? song.duration : 0);
+    }, 0);
+    return total > 0 ? formatDuration(total) : null;
   }
 
   function handleSongClick(song) {
@@ -59,7 +116,16 @@
 <div class="library">
   <header>
     <h1>&#9835; Khord</h1>
+    <div class="header-actions">
+      <button class="hdr-btn" on:click={handleExport} title="Export database">&#8681; Export</button>
+      <button class="hdr-btn" on:click={() => dbImportInput.click()} title="Import database">&#8679; Import</button>
+      <button class="hdr-btn settings-btn" on:click={() => showSettings = true} title="Settings">&#9881;</button>
+      <input type="file" accept=".json" bind:this={dbImportInput} on:change={handleDbImport} style="display:none">
+    </div>
   </header>
+  {#if statusMsg}
+    <div class="status-bar">{statusMsg}</div>
+  {/if}
 
   <div class="columns">
     <div class="column">
@@ -89,7 +155,10 @@
     <div class="column">
       <div class="column-header">
         <h2>Setlists ({setlists.length})</h2>
-        <button class="add-btn" on:click={handleNewSetlist}>+</button>
+        <div class="header-actions">
+          <button class="import-btn" on:click={() => showImport = true} title="Import setlist">&#8627;</button>
+          <button class="add-btn" on:click={handleNewSetlist}>+</button>
+        </div>
       </div>
       <div class="list">
         {#if setlists.length === 0}
@@ -101,7 +170,9 @@
             <div class="list-item" on:click={() => handleSetlistClick(setlist)}>
               <div class="item-info">
                 <div class="item-title">{setlist.name}</div>
-                <div class="item-sub">{setlist.sets.length} set{setlist.sets.length !== 1 ? 's' : ''}</div>
+                <div class="item-sub">
+                  {setlist.sets.length} set{setlist.sets.length !== 1 ? 's' : ''}{#if setlistTotalDuration(setlist)} · {setlistTotalDuration(setlist)}{/if}
+                </div>
               </div>
               <button class="delete-btn" on:click|stopPropagation={() => confirmDeleteSetlist(setlist)}>&#10005;</button>
             </div>
@@ -113,6 +184,17 @@
 </div>
 
 <FileLoader bind:this={fileLoader} on:imported={loadData} />
+
+{#if showSettings}
+  <SettingsDialog on:close={() => showSettings = false} />
+{/if}
+
+{#if showImport}
+  <ImportSetlistModal
+    on:imported={async () => { showImport = false; await loadData(); }}
+    on:close={() => showImport = false}
+  />
+{/if}
 
 {#if confirmState}
   <ConfirmDialog
@@ -131,8 +213,34 @@
     overflow: hidden;
   }
   header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     padding: var(--spacing-md) var(--spacing-lg);
     border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .header-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+  }
+  .hdr-btn {
+    font-size: 13px;
+    color: var(--accent);
+    padding: 6px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+  }
+  .settings-btn {
+    font-size: 18px;
+    padding: 3px 8px;
+  }
+  .status-bar {
+    font-size: 13px;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    padding: 6px var(--spacing-lg);
     flex-shrink: 0;
   }
   h1 {
@@ -162,7 +270,7 @@
     flex-shrink: 0;
   }
   h2 {
-    font-size: var(--font-small);
+    font-size: var(--fs-list-label);
     font-weight: 600;
     color: var(--text-secondary);
     text-transform: uppercase;
@@ -181,6 +289,23 @@
     justify-content: center;
     padding: 0;
     line-height: 1;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+  }
+  .import-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    color: var(--accent);
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
   }
   .list {
     flex: 1;
@@ -202,14 +327,14 @@
     min-width: 0;
   }
   .item-title {
-    font-size: 17px;
+    font-size: var(--fs-list-title);
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .item-sub {
-    font-size: 13px;
+    font-size: var(--fs-list-sub);
     color: var(--text-secondary);
     margin-top: 1px;
   }
@@ -233,6 +358,6 @@
     padding: var(--spacing-xl);
     text-align: center;
     color: var(--text-secondary);
-    font-size: var(--font-small);
+    font-size: var(--fs-list-label);
   }
 </style>

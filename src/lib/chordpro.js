@@ -72,6 +72,10 @@ function parseLyricLine(line) {
 
   let chordLine = null;
   if (chords.length > 0) {
+    if (chords[0].pos === 0 && text.startsWith(' ')) {
+      text = text.slice(1);
+      for (const c of chords) if (c.pos > 0) c.pos -= 1;
+    }
     chordLine = '';
     for (const c of chords) {
       if (c.pos > chordLine.length) {

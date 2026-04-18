@@ -7,8 +7,8 @@
   import { settings } from '../stores/settings.js';
   import { swipe } from '../lib/swipe.js';
   import Metronome from '../components/Metronome.svelte';
-  import SongMeta from '../components/SongMeta.svelte';
   import SongContent from '../components/SongContent.svelte';
+  import SettingsDialog from '../components/SettingsDialog.svelte';
 
   export let songId;
   export let setlistId = null;
@@ -25,14 +25,57 @@
     updateScroll($playback.elapsed);
   }
 
+  const USER_SCROLL_TIMEOUT = 1000;
+  let autoScrollTarget = -1;
+  let userScrollTimeout = null;
+
   function updateScroll(elapsed) {
     if (!scrollContainer || !parsed?.metadata?.duration) return;
-    const duration = parsed.metadata.duration;
-    if (elapsed >= duration) return;
-    const maxScroll = scrollContainer.scrollHeight - scrollContainer.clientHeight;
+    if (userScrollTimeout !== null) return;
+    
+    const { scrollHeight, clientHeight } = scrollContainer;
+    const maxScroll = scrollHeight - clientHeight;
     if (maxScroll <= 0) return;
-    const progress = Math.min(elapsed / duration, 1);
-    scrollContainer.scrollTop = progress * maxScroll;
+    
+    const progress = Math.min(elapsed / parsed.metadata.duration, 1);
+    const centered = progress * scrollHeight - clientHeight / 2;
+    const newTop = Math.max(0, Math.min(centered, maxScroll));
+    
+    if (Math.abs(newTop - scrollContainer.scrollTop) > 0.5) {
+      autoScrollTarget = newTop;
+      scrollContainer.scrollTop = newTop;
+    }
+  }
+
+  function handleScroll() {
+    if (!scrollContainer || !parsed?.metadata?.duration) return;
+    const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
+    
+    // Ignore the scroll event if it was triggered programmatically
+    if (autoScrollTarget !== -1 && Math.abs(autoScrollTarget - scrollTop) <= 1) {
+      autoScrollTarget = -1;
+      return;
+    }
+    
+    if (scrollHeight <= clientHeight) return;
+    
+    // Temporarily pause auto-scrolling when user manually scrolls
+    clearTimeout(userScrollTimeout);
+    userScrollTimeout = setTimeout(() => {
+      userScrollTimeout = null;
+    }, USER_SCROLL_TIMEOUT);
+    
+    let progress = (scrollTop + clientHeight / 2) / scrollHeight;
+    if (scrollTop === 0) progress = 0;
+    playback.seekTo(Math.max(0, Math.min(progress, 1)) * parsed.metadata.duration);
+  }
+
+  function resetScrollSyncState() {
+    autoScrollTarget = -1;
+    if (userScrollTimeout !== null) {
+      clearTimeout(userScrollTimeout);
+      userScrollTimeout = null;
+    }
   }
 
   onMount(async () => {
@@ -44,10 +87,12 @@
   });
 
   onDestroy(() => {
+    resetScrollSyncState();
     playback.stop();
   });
 
   async function loadSong(id) {
+    resetScrollSyncState();
     playback.stop();
     song = await getSong(id);
     if (song) {
@@ -102,57 +147,49 @@
   }
 
   $: swipeCb = setlist ? { onLeft: goNext, onRight: goPrev } : {};
+
+  let showSettings = false;
 </script>
 
 {#if song && parsed}
   <div class="song-view">
-    <header>
-      <button class="back-btn" on:click={() => { playback.stop(); navigation.goBack(); }}>&#8592;</button>
-      <div class="header-center">
-        <SongMeta
-          title={parsed.metadata.title || song.title}
-          artist={parsed.metadata.artist || song.artist}
-          tempo={parsed.metadata.tempo}
-          songKey={parsed.metadata.key}
-          duration={parsed.metadata.duration}
-        />
+    <div class="c-header">
+      <div class="c-row1">
+        <button class="back-btn" on:click={() => { playback.stop(); navigation.goBack(); }}>&#8592;</button>
+        <div class="c-meta">
+          <div class="c-title">{parsed.metadata.title || song.title}</div>
+          <div class="c-sub">
+            {#if parsed.metadata.artist || song.artist}<span>{parsed.metadata.artist || song.artist}</span>{/if}
+            {#if parsed.metadata.tempo}<span class="c-badge">&#9833;&nbsp;{parsed.metadata.tempo}</span>{/if}
+            {#if parsed.metadata.duration}<span class="c-badge">{Math.floor(parsed.metadata.duration / 60)}:{String(parsed.metadata.duration % 60).padStart(2, '0')}</span>{/if}
+            {#if parsed.metadata.key}<span class="c-badge">{parsed.metadata.key}</span>{/if}
+            {#if songPosition}<span class="c-pos">{songPosition}</span>{/if}
+          </div>
+        </div>
+        <div class="c-controls">
+          {#if setlist}<button class="ctl-nav" on:click={goPrev} disabled={currentFlatIndex <= 0}>&#9664;</button>{/if}
+          <button class="ctl play-btn" on:click={togglePlay}>{$playback.isPlaying ? '⏸\uFE0E' : '▶\uFE0E'}</button>
+          {#if setlist}<button class="ctl-nav" on:click={goNext} disabled={currentFlatIndex >= flatSongs.length - 1}>&#9654;</button>{/if}
+          <button class="ctl settings-btn" on:click={() => showSettings = true} title="Settings">&#9881;</button>
+        </div>
       </div>
-      <button class="chord-toggle" on:click={() => settings.toggleChords()} title="Toggle chords">
-        {$settings.showChords ? '♫' : '♪'}
-      </button>
-    </header>
-
-    <div class="metronome-bar">
       <Metronome tempo={parsed.metadata.tempo} isPlaying={$playback.isPlaying} />
-    </div>
-
-    <div class="controls">
-      {#if setlist}
-        <button class="nav-btn" on:click={goPrev} disabled={currentFlatIndex <= 0} title="Previous song">&#9664;</button>
-      {/if}
-      <button on:click={() => playback.seekBack(parsed.metadata.duration || 60)} title="Rewind">&#9194;</button>
-      <button on:click={() => playback.restart()} title="Restart">&#9198;</button>
-      <button class="play-btn" on:click={togglePlay}>
-        {$playback.isPlaying ? '⏸' : '▶'}
-      </button>
-      <button on:click={() => playback.seekForward(parsed.metadata.duration || 60)} title="Forward">&#9193;</button>
-      {#if setlist}
-        <button class="nav-btn" on:click={goNext} disabled={currentFlatIndex >= flatSongs.length - 1} title="Next song">&#9654;</button>
-      {/if}
-      {#if songPosition}
-        <span class="position">{songPosition}</span>
-      {/if}
     </div>
 
     <div
       class="scroll-container"
       bind:this={scrollContainer}
       use:swipe={swipeCb}
+      on:scroll={handleScroll}
     >
       <SongContent lines={parsed.lines} showChords={$settings.showChords} />
       <div class="scroll-padding"></div>
     </div>
   </div>
+{/if}
+
+{#if showSettings}
+  <SettingsDialog on:close={() => showSettings = false} />
 {/if}
 
 <style>
@@ -162,75 +199,108 @@
     flex-direction: column;
     overflow: hidden;
   }
-  header {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-sm) var(--spacing-md);
+
+  /* ── Design C unified header ── */
+  .c-header {
+    background: var(--bg-secondary);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
+  }
+  .c-row1 {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    padding: 6px var(--spacing-sm) 4px;
   }
   .back-btn {
     color: var(--accent);
     font-size: 22px;
-    padding: var(--spacing-xs);
+    padding: 4px 6px;
     flex-shrink: 0;
-    margin-top: 2px;
   }
-  .header-center {
+  .c-meta {
     flex: 1;
     min-width: 0;
   }
-  .chord-toggle {
-    font-size: 22px;
-    flex-shrink: 0;
-    padding: var(--spacing-xs);
-    margin-top: 2px;
+  .c-title {
+    font-size: var(--fs-song-title);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
   }
-  .metronome-bar {
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-    background: var(--bg-secondary);
-  }
-  .controls {
+  .c-sub {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-xs) var(--spacing-md);
-    border-bottom: 1px solid var(--border);
+    gap: 6px;
+    font-size: var(--fs-song-meta);
+    color: var(--text-secondary);
+    margin-top: 2px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .c-badge {
+    background: var(--bg-surface);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: var(--fs-song-badge);
+    white-space: nowrap;
     flex-shrink: 0;
-    background: var(--bg-secondary);
-    position: relative;
   }
-  .controls button {
-    font-size: 18px;
-    padding: var(--spacing-xs) var(--spacing-sm);
+  .c-pos {
+    margin-left: auto;
+    font-size: var(--fs-song-badge);
+    color: var(--text-secondary);
+    opacity: 0.6;
+    flex-shrink: 0;
   }
-  .controls button:disabled {
+  .c-controls {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .ctl {
+    font-size: 16px;
+    padding: 4px 5px;
+    color: var(--text-primary);
+  }
+  .ctl:disabled {
+    opacity: 0.25;
+  }
+  .ctl-nav {
+    font-size: 14px;
+    padding: 4px 5px;
+    color: var(--accent);
+  }
+  .ctl-nav:disabled {
     opacity: 0.25;
   }
   .play-btn {
-    font-size: 22px !important;
+    font-size: 17px;
     background: var(--accent);
     color: white;
-    width: 48px;
-    height: 48px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
+    margin: 0 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0 !important;
+    padding: 0;
   }
-  .nav-btn {
-    color: var(--accent);
-  }
-  .position {
-    position: absolute;
-    right: var(--spacing-md);
-    font-size: 13px;
+  .chord-toggle {
+    font-size: 18px;
     color: var(--text-secondary);
+    padding: 4px 5px;
   }
+  .settings-btn {
+    font-size: 18px;
+    color: var(--text-secondary);
+    padding: 4px 5px;
+  }
+
   .scroll-container {
     flex: 1;
     overflow-y: auto;
@@ -238,6 +308,6 @@
     padding: var(--spacing-md) var(--spacing-lg);
   }
   .scroll-padding {
-    height: 40vh;
+    height: 2em;
   }
 </style>

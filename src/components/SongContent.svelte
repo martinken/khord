@@ -22,8 +22,8 @@
 
 <style>
   .song-content {
-    font-family: 'Courier New', Courier, monospace;
-    font-size: var(--font-body);
+    font-family: var(--font-lyrics, 'Courier New', Courier, monospace);
+    font-size: var(--fs-lyrics);
     line-height: 1.3;
   }
   .blank {
@@ -46,7 +46,7 @@
   .chords {
     color: var(--text-chord);
     font-weight: 700;
-    font-size: var(--font-chord);
+    font-size: var(--fs-chords);
     white-space: pre;
     line-height: 1.5;
     margin-top: 0.4em;

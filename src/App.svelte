@@ -9,6 +9,10 @@
   onMount(() => {
     settings.load();
   });
+
+  $: document.documentElement.dataset.fontSize = $settings.fontSize ?? 'medium';
+  $: document.documentElement.dataset.scheme = $settings.colorScheme ?? 'graphite';
+  $: document.documentElement.dataset.lyricsFont = $settings.lyricsFont ?? 'courier';
 </script>
 
 {#if $navigation.view === 'library'}

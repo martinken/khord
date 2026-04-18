@@ -93,6 +93,17 @@
     s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.artist.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  $: setDurations = (setlist?.sets ?? []).map(set => {
+    const total = set.songIds.reduce((sum, id) => {
+      const song = songMap[id];
+      return sum + (song && song.duration ? song.duration : 0);
+    }, 0);
+    if (total === 0) return null;
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  });
 </script>
 
 {#if setlist}
@@ -117,9 +128,12 @@
       {#each setlist.sets as set, setIdx}
         <div class="set">
           <div class="set-header">
-            <!-- svelte-ignore a11y-click-events-have-key-events -->
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <h2 on:click={() => renameSet(setIdx)}>{set.name}</h2>
+            <div class="set-title-group">
+              <!-- svelte-ignore a11y-click-events-have-key-events -->
+              <!-- svelte-ignore a11y-no-static-element-interactions -->
+              <h2 on:click={() => renameSet(setIdx)}>{set.name}</h2>
+              {#if setDurations[setIdx]}<span class="set-duration">{setDurations[setIdx]}</span>{/if}
+            </div>
             <div class="set-actions">
               <button class="small-btn" on:click={() => openSongPicker(setIdx)}>+ Song</button>
               {#if setlist.sets.length > 1}
@@ -239,19 +253,31 @@
     padding: var(--spacing-sm) var(--spacing-md);
     background: var(--bg-surface);
   }
+  .set-title-group {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    min-width: 0;
+  }
   .set-header h2 {
-    font-size: var(--font-small);
+    font-size: var(--fs-list-label);
     font-weight: 600;
     cursor: pointer;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+  }
+  .set-duration {
+    font-size: var(--fs-list-label);
+    color: var(--text-secondary);
+    margin-left: var(--spacing-sm);
+    font-variant-numeric: tabular-nums;
   }
   .set-actions {
     display: flex;
     gap: var(--spacing-xs);
   }
   .small-btn {
-    font-size: 13px;
+    font-size: var(--fs-list-sub);
     padding: 4px 10px;
     background: var(--bg-hover);
     border-radius: 4px;
@@ -271,7 +297,7 @@
   }
   .song-num {
     width: 28px;
-    font-size: 14px;
+    font-size: var(--fs-list-sub);
     color: var(--text-secondary);
     flex-shrink: 0;
   }
@@ -280,14 +306,14 @@
     min-width: 0;
   }
   .song-title {
-    font-size: 17px;
+    font-size: var(--fs-list-title);
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .song-artist {
-    font-size: 13px;
+    font-size: var(--fs-list-sub);
     color: var(--text-secondary);
   }
   .song-actions {
@@ -325,7 +351,7 @@
     padding: var(--spacing-md);
     text-align: center;
     color: var(--text-secondary);
-    font-size: var(--font-small);
+    font-size: var(--fs-list-label);
   }
 
   /* Song picker */
@@ -351,7 +377,7 @@
   .picker h3 {
     padding: var(--spacing-md);
     border-bottom: 1px solid var(--border);
-    font-size: 18px;
+    font-size: var(--fs-list-title);
   }
   .picker-search {
     padding: var(--spacing-sm) var(--spacing-md);
@@ -374,10 +400,10 @@
     background: var(--bg-hover);
   }
   .picker-title {
-    font-size: 17px;
+    font-size: var(--fs-list-title);
   }
   .picker-artist {
-    font-size: 13px;
+    font-size: var(--fs-list-sub);
     color: var(--text-secondary);
   }
   .cancel-btn {

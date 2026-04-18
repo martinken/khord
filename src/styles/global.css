@@ -25,6 +25,7 @@
   --font-chord: 16px;
   --font-heading: 24px;
   --font-title: 28px;
+  --font-lyrics: 'Courier New', Courier, monospace;
 
   --radius: 8px;
   --spacing-xs: 4px;
@@ -32,7 +33,99 @@
   --spacing-md: 16px;
   --spacing-lg: 24px;
   --spacing-xl: 32px;
+
+  /* Font size scale — medium is the default */
+  --fs-list-title: 19px;
+  --fs-list-sub: 15px;
+  --fs-list-label: 18px;
+  --fs-song-title: 18px;
+  --fs-song-meta: 14px;
+  --fs-song-badge: 13px;
+  --fs-lyrics: 22px;
+  --fs-chords: 17px;
 }
+
+/* ── Graphite — dark warm charcoal ─────────────────────── */
+html[data-scheme="graphite"] {
+  --bg-primary:    #1a1918;
+  --bg-secondary:  #232220;
+  --bg-surface:    #2e2d2b;
+  --bg-hover:      #383634;
+  --text-primary:  #e2ddd8;
+  --text-secondary:#908880;
+  --text-chord:    #6898b8;
+  --text-comment:  #c8a878;
+  --text-directive:#5a9a98;
+  --accent:        #c05840;
+  --accent-hover:  #d87058;
+  --border:        #383533;
+  --success:       #608858;
+  --danger:        #c04848;
+}
+
+/* ── Nordic — muted dark blue-gray ──────────────────────── */
+html[data-scheme="nordic"] {
+  --bg-primary:    #181e26;
+  --bg-secondary:  #1e2832;
+  --bg-surface:    #28343e;
+  --bg-hover:      #303e4a;
+  --text-primary:  #d8dde4;
+  --text-secondary:#78889a;
+  --text-chord:    #6aa0c8;
+  --text-comment:  #c8a868;
+  --text-directive:#4a9898;
+  --accent:        #4878b0;
+  --accent-hover:  #5a90cc;
+  --border:        #2a3440;
+  --success:       #508868;
+  --danger:        #b84848;
+}
+
+/* ── Linen — light warm, desaturated accents ─────────────── */
+html[data-scheme="linen"] {
+  --bg-primary:    #f4f1eb;
+  --bg-secondary:  #eae6de;
+  --bg-surface:    #d8d4cc;
+  --bg-hover:      #cdc9c0;
+  --text-primary:  #2a271e;
+  --text-secondary:#706a60;
+  --text-chord:    #5a7a98;
+  --text-comment:  #8a6850;
+  --text-directive:#507868;
+  --accent:        #8a6070;
+  --accent-hover:  #a07088;
+  --border:        #c8c4ba;
+  --success:       #5a8a58;
+  --danger:        #a85858;
+}
+
+html[data-font-size="small"] {
+  --fs-list-title: 17px;
+  --fs-list-sub: 13px;
+  --fs-list-label: 16px;
+  --fs-song-title: 15px;
+  --fs-song-meta: 12px;
+  --fs-song-badge: 11px;
+  --fs-lyrics: 20px;
+  --fs-chords: 16px;
+}
+
+html[data-font-size="large"] {
+  --fs-list-title: 21px;
+  --fs-list-sub: 17px;
+  --fs-list-label: 20px;
+  --fs-song-title: 20px;
+  --fs-song-meta: 16px;
+  --fs-song-badge: 15px;
+  --fs-lyrics: 25px;
+  --fs-chords: 19px;
+}
+
+html[data-lyrics-font="georgia"]   { --font-lyrics: Georgia, serif; }
+html[data-lyrics-font="palatino"]  { --font-lyrics: 'Palatino Linotype', Palatino, serif; }
+html[data-lyrics-font="verdana"]   { --font-lyrics: Verdana, Geneva, sans-serif; }
+html[data-lyrics-font="trebuchet"] { --font-lyrics: 'Trebuchet MS', sans-serif; }
+html[data-lyrics-font="arial"]     { --font-lyrics: Arial, Helvetica, sans-serif; }
 
 html, body {
   height: 100%;
