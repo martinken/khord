@@ -7,8 +7,7 @@
   const dispatch = createEventDispatcher();
 
   let fileInput;
-  let pendingFile = null;
-  let duplicateSong = null;
+  let pendingDuplicates = [];
   let showConfirm = false;
 
   export function open() {
@@ -18,39 +17,46 @@
   async function handleFiles(e) {
     const files = e.target.files;
     if (!files.length) return;
+
+    const newSongs = [];
+    const duplicates = [];
+
     for (const file of files) {
-      await processFile(file);
+      const raw = await file.text();
+      const meta = parseMetadata(raw);
+      const title = meta.title || file.name.replace(/\.[^.]+$/, '');
+      const existing = await findSongByTitle(title);
+      if (existing) {
+        duplicates.push({ raw, existingId: existing.id, title });
+      } else {
+        newSongs.push(raw);
+      }
     }
+
+    for (const raw of newSongs) {
+      await addSong(raw);
+    }
+    if (newSongs.length) dispatch('imported');
+
+    if (duplicates.length > 0) {
+      pendingDuplicates = duplicates;
+      showConfirm = true;
+    }
+
     fileInput.value = '';
   }
 
-  async function processFile(file) {
-    const raw = await file.text();
-    const meta = parseMetadata(raw);
-    const title = meta.title || file.name.replace(/\.[^.]+$/, '');
-
-    const existing = await findSongByTitle(title);
-    if (existing) {
-      pendingFile = { raw, existingId: existing.id };
-      duplicateSong = title;
-      showConfirm = true;
-    } else {
-      await addSong(raw);
-      dispatch('imported');
-    }
-  }
-
   async function handleOverwrite() {
-    if (pendingFile) {
-      await updateSong(pendingFile.existingId, pendingFile.raw);
-      pendingFile = null;
-      showConfirm = false;
-      dispatch('imported');
+    for (const { existingId, raw } of pendingDuplicates) {
+      await updateSong(existingId, raw);
     }
+    pendingDuplicates = [];
+    showConfirm = false;
+    dispatch('imported');
   }
 
   function handleCancel() {
-    pendingFile = null;
+    pendingDuplicates = [];
     showConfirm = false;
   }
 </script>
@@ -66,8 +72,10 @@
 
 {#if showConfirm}
   <ConfirmDialog
-    message="Song '{duplicateSong}' already exists. Overwrite?"
-    confirmText="Overwrite"
+    message={pendingDuplicates.length === 1
+      ? `Song '${pendingDuplicates[0].title}' already exists. Overwrite?`
+      : `${pendingDuplicates.length} songs already exist in the library. Overwrite all duplicates?`}
+    confirmText={pendingDuplicates.length === 1 ? 'Overwrite' : 'Overwrite All'}
     onConfirm={handleOverwrite}
     onCancel={handleCancel}
   />
