@@ -119,7 +119,7 @@
         />
       {:else}
         <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
+        <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
         <h1 on:click={() => { editName = setlist.name; editingName = true; }}>{setlist.name}</h1>
       {/if}
     </header>
@@ -130,7 +130,7 @@
           <div class="set-header">
             <div class="set-title-group">
               <!-- svelte-ignore a11y-click-events-have-key-events -->
-              <!-- svelte-ignore a11y-no-static-element-interactions -->
+              <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
               <h2 on:click={() => renameSet(setIdx)}>{set.name}</h2>
               {#if setDurations[setIdx]}<span class="set-duration">{setDurations[setIdx]}</span>{/if}
             </div>

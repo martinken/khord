@@ -73,6 +73,14 @@
       </div>
     </section>
 
+    <section>
+      <div class="section-label">Auto Start Metronome</div>
+      <div class="options">
+        <button class="option-btn" class:active={$settings.autoStartMetronome} on:click={() => settings.setAutoStartMetronome(true)}>On</button>
+        <button class="option-btn" class:active={!$settings.autoStartMetronome} on:click={() => settings.setAutoStartMetronome(false)}>Off</button>
+      </div>
+    </section>
+
     <button class="done-btn" on:click={() => dispatch('close')}>Done</button>
   </div>
 </div>

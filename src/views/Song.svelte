@@ -94,6 +94,7 @@
   async function loadSong(id) {
     resetScrollSyncState();
     playback.stop();
+    metronomePaused = false;
     song = await getSong(id);
     if (song) {
       parsed = parseSong(song.raw);
@@ -101,6 +102,9 @@
     if (scrollContainer) scrollContainer.scrollTop = 0;
     if (setlist) {
       buildFlatList();
+    }
+    if ($settings.autoStartMetronome) {
+      playback.play();
     }
   }
 
@@ -139,14 +143,19 @@
   }
 
   function togglePlay() {
-    if ($playback.isPlaying) {
+    if (metronomeIsPlaying) {
+      metronomePaused = true;
       playback.pause();
     } else {
+      metronomePaused = false;
       playback.play();
     }
   }
 
   $: swipeCb = setlist ? { onLeft: goNext, onRight: goPrev } : {};
+
+  let metronomePaused = false;
+  $: metronomeIsPlaying = $playback.isPlaying && !metronomePaused;
 
   let showSettings = false;
 </script>
@@ -168,12 +177,12 @@
         </div>
         <div class="c-controls">
           {#if setlist}<button class="ctl-nav" on:click={goPrev} disabled={currentFlatIndex <= 0}>&#9664;</button>{/if}
-          <button class="ctl play-btn" on:click={togglePlay}>{$playback.isPlaying ? '⏸\uFE0E' : '▶\uFE0E'}</button>
+          <button class="ctl play-btn" on:click={togglePlay}>{metronomeIsPlaying ? '⏸\uFE0E' : '▶\uFE0E'}</button>
           {#if setlist}<button class="ctl-nav" on:click={goNext} disabled={currentFlatIndex >= flatSongs.length - 1}>&#9654;</button>{/if}
           <button class="ctl settings-btn" on:click={() => showSettings = true} title="Settings">&#9881;</button>
         </div>
       </div>
-      <Metronome tempo={parsed.metadata.tempo} isPlaying={$playback.isPlaying} />
+      <Metronome tempo={parsed.metadata.tempo} isPlaying={metronomeIsPlaying} />
     </div>
 
     <div
@@ -289,11 +298,6 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-  }
-  .chord-toggle {
-    font-size: 18px;
-    color: var(--text-secondary);
-    padding: 4px 5px;
   }
   .settings-btn {
     font-size: 18px;

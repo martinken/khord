@@ -7,6 +7,7 @@ function createSettings() {
     fontSize: 'medium',
     colorScheme: 'graphite',
     lyricsFont: 'courier',
+    autoStartMetronome: false,
     loaded: false
   });
 
@@ -17,7 +18,8 @@ function createSettings() {
       const fontSize = await getSetting('fontSize', 'medium');
       const colorScheme = await getSetting('colorScheme', 'graphite');
       const lyricsFont = await getSetting('lyricsFont', 'courier');
-      set({ showChords, fontSize, colorScheme, lyricsFont, loaded: true });
+      const autoStartMetronome = await getSetting('autoStartMetronome', false);
+      set({ showChords, fontSize, colorScheme, lyricsFont, autoStartMetronome, loaded: true });
     },
     async toggleChords() {
       update(s => {
@@ -48,6 +50,12 @@ function createSettings() {
       update(s => {
         setSetting('lyricsFont', font);
         return { ...s, lyricsFont: font };
+      });
+    },
+    async setAutoStartMetronome(val) {
+      update(s => {
+        setSetting('autoStartMetronome', val);
+        return { ...s, autoStartMetronome: val };
       });
     }
   };
