@@ -1,6 +1,9 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { settings } from '../stores/settings.js';
+  import { version } from '../../package.json';
+
+  const versionLabel = `v${version}`;
 
   const dispatch = createEventDispatcher();
   const sizes = ['small', 'medium', 'large'];
@@ -23,7 +26,10 @@
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <div class="overlay" on:click={() => dispatch('close')}>
   <div class="dialog" on:click|stopPropagation>
-    <h2>Settings</h2>
+    <div class="dialog-header">
+      <h2>Settings</h2>
+      <span class="version-label">{versionLabel}</span>
+    </div>
 
     <section>
       <div class="section-label">Font Size</div>
@@ -106,9 +112,20 @@
     flex-direction: column;
     gap: var(--spacing-lg);
   }
+  .dialog-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
   h2 {
     font-size: var(--fs-list-label);
     font-weight: 700;
+  }
+  .version-label {
+    font-size: 10px;
+    color: var(--text-secondary);
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
   }
   section {
     display: flex;
