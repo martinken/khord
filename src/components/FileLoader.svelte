@@ -5,6 +5,7 @@
   import { createEventDispatcher } from 'svelte';
 
   const dispatch = createEventDispatcher();
+  const SONG_FILE_EXTENSION = /\.(chordpro|cho|crd|chopro|txt)$/i;
 
   let fileInput;
   let pendingDuplicates = [];
@@ -15,13 +16,14 @@
   }
 
   async function handleFiles(e) {
-    const files = e.target.files;
-    if (!files.length) return;
+    const selectedFiles = Array.from(e.target.files);
+    const songFiles = selectedFiles.filter(file => SONG_FILE_EXTENSION.test(file.name));
+    const skippedCount = selectedFiles.length - songFiles.length;
 
     const newSongs = [];
     const duplicates = [];
 
-    for (const file of files) {
+    for (const file of songFiles) {
       const raw = await file.text();
       const meta = parseMetadata(raw);
       const title = meta.title || file.name.replace(/\.[^.]+$/, '');
@@ -37,6 +39,10 @@
       await addSong(raw);
     }
     if (newSongs.length) dispatch('imported');
+
+    if (skippedCount > 0) {
+      dispatch('status', `Skipped ${skippedCount} unsupported ${skippedCount === 1 ? 'file' : 'files'}. Select ChordPro or .txt files.`);
+    }
 
     if (duplicates.length > 0) {
       pendingDuplicates = duplicates;
@@ -61,10 +67,10 @@
   }
 </script>
 
+<!-- Filter after selection so the iPad picker can show ChordPro files. -->
 <input
   bind:this={fileInput}
   type="file"
-  accept=".chordpro,.cho,.crd,.chopro,.txt"
   multiple
   on:change={handleFiles}
   style="display:none"

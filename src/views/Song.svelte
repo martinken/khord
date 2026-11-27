@@ -12,6 +12,10 @@
 
   export let songId;
   export let setlistId = null;
+  export let pwaState = {};
+  export let onInstall = () => {};
+  export let onCheckForUpdate = () => {};
+  export let onApplyUpdate = () => {};
 
   let song = null;
   let parsed = null;
@@ -198,7 +202,13 @@
 {/if}
 
 {#if showSettings}
-  <SettingsDialog on:close={() => showSettings = false} />
+  <SettingsDialog
+    {pwaState}
+    {onInstall}
+    {onCheckForUpdate}
+    {onApplyUpdate}
+    on:close={() => showSettings = false}
+  />
 {/if}
 
 <style>

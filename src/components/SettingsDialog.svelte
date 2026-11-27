@@ -3,7 +3,14 @@
   import { settings } from '../stores/settings.js';
   import { version } from '../../package.json';
 
-  const versionLabel = `v${version}`;
+  export let pwaState = {};
+  export let onInstall = () => {};
+  export let onCheckForUpdate = () => {};
+  export let onApplyUpdate = () => {};
+
+  const appVersion = import.meta.env.APP_VERSION ?? version;
+  const appBuildId = import.meta.env.APP_BUILD_ID;
+  const versionLabel = `v${appVersion}`;
 
   const dispatch = createEventDispatcher();
   const sizes = ['small', 'medium', 'large'];
@@ -20,6 +27,32 @@
     { id: 'trebuchet', label: 'Trebuchet', stack: "'Trebuchet MS', sans-serif" },
     { id: 'arial',     label: 'Arial',     stack: 'Arial, Helvetica, sans-serif' },
   ];
+
+  function formatTimestamp(value) { return value ? new Date(value).toLocaleString() : 'Never'; }
+  function messageForUpdateState(state) {
+    if (state.updateAvailable) return `Version ${state.serverVersion ?? 'new'} is ready to install.`;
+    if (state.updateStatus === 'checking') {
+      if (state.checkStage === 'checking-server') return 'Contacting the server for version information…';
+      if (state.checkStage === 'finding-worker') return 'Finding the iOS update service…';
+      if (state.checkStage === 'checking-worker') return 'Asking iOS to download the latest app…';
+      if (state.checkStage === 'installing-worker') return 'iOS is preparing the update…';
+      return 'Starting the update check…';
+    }
+    if (state.updateStatus === 'current') return state.warning
+      ? `Version ${appVersion} matches the server, but the iOS update service reported: ${state.warning.message}`
+      : `Version ${appVersion} is up to date.`;
+    if (state.updateStatus === 'offline') return 'This device reports that it is offline. Connect to the internet and try again.';
+    if (state.updateStatus === 'unavailable') return `Update checking is unavailable: ${state.error?.message ?? 'service workers are not available.'}`;
+    if (state.updateStatus === 'error') {
+      const available = state.serverUpdateAvailable && state.serverVersion ? `Version ${state.serverVersion} is available, but iOS could not prepare it. ` : '';
+      return `${available}${state.error?.message ?? 'The update check failed for an unknown reason.'}`;
+    }
+    return `Current version: ${appVersion}`;
+  }
+
+  $: updateMessage = messageForUpdateState(pwaState);
+  $: updateFailed = ['error', 'offline', 'unavailable'].includes(pwaState.updateStatus);
+  $: diagnosticLog = JSON.stringify(pwaState.diagnostics ?? [], null, 2);
 </script>
 
 <!-- svelte-ignore a11y-click-events-have-key-events -->
@@ -87,6 +120,45 @@
       </div>
     </section>
 
+    <section class="app-section">
+      <div class="section-label">Install &amp; Updates</div>
+      <div id="update-status" class="update-message" class:error-message={updateFailed} role="status" aria-live="polite">{updateMessage}</div>
+      <div class="options">
+        {#if !pwaState.installed}
+          <button class="option-btn" on:click={() => { dispatch('close'); onInstall(); }}>Install Khord</button>
+        {/if}
+        {#if pwaState.updateAvailable}
+          <button class="option-btn active" on:click={onApplyUpdate}>Update now</button>
+        {:else}
+          <button class="option-btn" aria-describedby="update-status" disabled={pwaState.updateStatus === 'checking'} on:click={onCheckForUpdate}>
+            {pwaState.updateStatus === 'checking' ? 'Checking…' : 'Check for updates'}
+          </button>
+        {/if}
+      </div>
+      {#if pwaState.installed}<div class="installed-label">Installed app</div>{/if}
+      <div class="checked-label">Last completed check: {formatTimestamp(pwaState.lastCheckedAt)}</div>
+      <details class="diagnostics">
+        <summary>Update diagnostics</summary>
+        <dl>
+          <div><dt>Running version</dt><dd>{appVersion}</dd></div>
+          <div><dt>Running build</dt><dd><code>{appBuildId}</code></dd></div>
+          <div><dt>Server version</dt><dd>{pwaState.serverVersion ?? 'Not received'}</dd></div>
+          <div><dt>Server build</dt><dd><code>{pwaState.serverBuildId ?? 'Not received'}</code></dd></div>
+          <div><dt>Result</dt><dd>{pwaState.lastCheckResult ?? pwaState.updateStatus ?? 'idle'}</dd></div>
+          <div><dt>Stage</dt><dd>{pwaState.checkStage ?? 'idle'}</dd></div>
+          <div><dt>Duration</dt><dd>{pwaState.lastCheckDurationMs == null ? 'Not completed' : `${pwaState.lastCheckDurationMs} ms`}</dd></div>
+          <div><dt>Worker support</dt><dd>{pwaState.serviceWorkerSupported ? 'Yes' : 'No'}</dd></div>
+          <div><dt>Worker registered</dt><dd>{pwaState.serviceWorkerRegistered ? 'Yes' : 'No'}</dd></div>
+          <div><dt>Worker script</dt><dd><code>{pwaState.serviceWorkerUrl ?? 'None'}</code></dd></div>
+          <div><dt>Worker scope</dt><dd><code>{pwaState.serviceWorkerScope ?? 'None'}</code></dd></div>
+          <div><dt>Controller</dt><dd><code>{pwaState.controllerUrl ?? 'None'}</code></dd></div>
+          {#if pwaState.error}<div><dt>Error</dt><dd><code>{pwaState.error.code}</code>: {pwaState.error.message}</dd></div>{/if}
+          {#if pwaState.warning}<div><dt>Warning</dt><dd><code>{pwaState.warning.code}</code>: {pwaState.warning.message}</dd></div>{/if}
+        </dl>
+        <details class="diagnostic-log"><summary>Diagnostic event log</summary><pre>{diagnosticLog}</pre></details>
+      </details>
+    </section>
+
     <button class="done-btn" on:click={() => dispatch('close')}>Done</button>
   </div>
 </div>
@@ -107,6 +179,8 @@
     border-radius: var(--radius);
     width: 90%;
     max-width: 360px;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
     padding: var(--spacing-lg);
     display: flex;
     flex-direction: column;
@@ -185,4 +259,30 @@
     color: white;
     font-weight: 600;
   }
+  .app-section {
+    border-top: 1px solid var(--border);
+    padding-top: var(--spacing-md);
+  }
+  .update-message {
+    color: var(--text-secondary);
+    font-size: var(--fs-list-sub);
+    line-height: 1.4;
+  }
+  .error-message { color: var(--danger, #ff6b6b); font-weight: 600; }
+  .option-btn:disabled {
+    cursor: wait;
+    opacity: .6;
+  }
+  .installed-label, .checked-label {
+    color: var(--success);
+    font-size: var(--fs-list-sub);
+  }
+  .diagnostics { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--spacing-sm); color: var(--text-secondary); font-size: 12px; }
+  .diagnostics summary { cursor: pointer; font-weight: 600; }
+  .diagnostics dl { display: grid; gap: 5px; margin-bottom: 0; }
+  .diagnostics dl div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 7px; }
+  .diagnostics dt { font-weight: 600; }
+  .diagnostics dd { margin: 0; overflow-wrap: anywhere; }
+  .diagnostic-log { margin-top: var(--spacing-sm); }
+  .diagnostic-log pre { max-height: 160px; overflow: auto; white-space: pre-wrap; font-size: 10px; }
 </style>

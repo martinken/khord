@@ -69,6 +69,31 @@ npm install
 npm run dev
 ```
 
+The development server uses HTTPS on port `5203` and listens on the local network. The production preview server uses HTTPS on port `5204`:
+
+```bash
+npm run build
+npm run preview
+```
+
+Allow Node/Vite through Windows Firewall on private networks if another device cannot connect. Open the LAN HTTPS address printed by Vite in Safari or another supported browser.
+
+### Local HTTPS certificates
+
+Khord uses the same certificate layout as the other local PWAs. If `certs/khord-cert.pem` and `certs/khord-key.pem` exist, Vite uses them; otherwise it falls back to a basic self-signed development certificate. The certificate and private key are ignored by Git and must never be committed.
+
+One-time setup in PowerShell:
+
+```powershell
+mkcert -install
+New-Item -ItemType Directory -Force certs
+mkcert -cert-file certs/khord-cert.pem -key-file certs/khord-key.pem localhost 127.0.0.1 ::1 <computer-name> <lan-ip>
+```
+
+Replace `<computer-name>` and `<lan-ip>` with the values shown by `hostname` and `ipconfig`. If mkcert is installed through Chocolatey but is not on PATH, use `C:\ProgramData\chocolatey\bin\mkcert.exe`. The iPad or iPhone also needs the mkcert root CA installed and enabled in **Settings → General → VPN & Device Management** and **Settings → General → About → Certificate Trust Settings**.
+
+These certificates are for local development only. Production hosting must use a normally trusted HTTPS certificate; never distribute or reuse the development private key.
+
 ### Build for Production
 
 ```bash
@@ -76,7 +101,11 @@ npm run build
 npm run preview
 ```
 
-The built app is a PWA. To install on an iPad, open it in Safari and use **Share → Add to Home Screen**.
+### Install and update the app
+
+The built app is a PWA. On iPad or iPhone, open Khord in Safari and use **Share → Add to Home Screen**. On supported desktop and Android browsers, use the displayed **Install Khord** prompt or the browser menu.
+
+Khord checks for updates when it starts, returns to the foreground, reconnects to the internet, and once an hour while open. When an update is ready, choose **Update now**. You can also use **Settings → Install & Updates → Check for updates**. There is no need to delete and reinstall the Home Screen app.
 
 ## Tech Stack
 

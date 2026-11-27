@@ -7,6 +7,11 @@
   import ImportSetlistModal from '../components/ImportSetlistModal.svelte';
   import SettingsDialog from '../components/SettingsDialog.svelte';
 
+  export let pwaState = {};
+  export let onInstall = () => {};
+  export let onCheckForUpdate = () => {};
+  export let onApplyUpdate = () => {};
+
   let songs = [];
   let setlists = [];
   let fileLoader;
@@ -183,10 +188,16 @@
   </div>
 </div>
 
-<FileLoader bind:this={fileLoader} on:imported={loadData} />
+<FileLoader bind:this={fileLoader} on:imported={loadData} on:status={(e) => showStatus(e.detail)} />
 
 {#if showSettings}
-  <SettingsDialog on:close={() => showSettings = false} />
+  <SettingsDialog
+    pwaState={pwaState}
+    onInstall={onInstall}
+    onCheckForUpdate={onCheckForUpdate}
+    onApplyUpdate={onApplyUpdate}
+    on:close={() => showSettings = false}
+  />
 {/if}
 
 {#if showImport}
